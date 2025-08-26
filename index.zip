@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Panel</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+        :root {
+            --primary-color: #007BFF;
+            --secondary-color: #28a745;
+            --error-color: #dc3545;
+            --background-color: #121212;
+            --surface-color: #1E1E1E;
+            --text-color: #FFFFFF;
+            --text-secondary-color: #B0B0B0;
+        }
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            overflow-x: hidden;
+        }
+        .container { display: none; }
+        .header { display: flex; justify-content: space-between; align-items: center; text-align: center; margin-bottom: 20px; position: relative; }
+        .header h1 { margin: 0; font-size: 24px; color: var(--primary-color); position: absolute; left: 50%; transform: translateX(-50%); }
+        .balance-card { background-color: var(--surface-color); padding: 20px; border-radius: 12px; text-align: center; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2); }
+        .balance-card h2 { margin: 0 0 10px; font-size: 18px; color: var(--text-secondary-color); }
+        .balance-card p#userPoints { margin: 0; font-size: 36px; font-weight: 700; color: var(--secondary-color); }
+        .balance-card p#userBalanceUSD { margin: 5px 0 0 0; font-size: 16px; color: var(--text-secondary-color); font-weight: 500;}
+        .grid-menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .menu-item { background-color: var(--surface-color); padding: 20px 10px; border-radius: 12px; text-align: center; cursor: pointer; transition: transform 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center;}
+        .menu-item:active { transform: scale(0.95); }
+        .menu-item i { font-size: 24px; margin-bottom: 10px; }
+        .menu-item p { margin: 0; font-size: 14px; }
+        .menu-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .referral-card { background-color: var(--surface-color); padding: 15px; border-radius: 12px; text-align: center; }
+        .referral-card input { width: calc(100% - 22px); background: var(--background-color); border: 1px solid var(--primary-color); border-radius: 8px; padding: 10px; color: var(--text-color); text-align: center; margin-bottom: 10px; }
+        .referral-card button { width: 100%; padding: 10px; background-color: var(--primary-color); color: white; border: none; border-radius: 8px; cursor: pointer; }
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.7); align-items: center; justify-content: center;}
+        .modal.in-context {
+            position: absolute;
+            background-color: transparent; /* Prevent stacking backgrounds */
+        }
+        .modal-content { background-color: var(--surface-color); margin: auto; padding: 20px; border-radius: 12px; width: 90%; max-width: 500px; position: relative; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+        .close-btn { color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: var(--text-secondary-color); }
+        .form-group input, .form-group select, .form-group textarea { width: 95%; padding: 12px; background-color: var(--background-color); border: 1px solid #444; border-radius: 8px; color: var(--text-color); }
+        .modal-button { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: bold; }
+        #transferInfo { font-size: 14px; color: var(--text-secondary-color); margin-top: 15px; background: var(--background-color); padding: 10px; border-radius: 8px; }
+        .offer-card { background: #2a2a2a; padding: 15px; border-radius: 10px; margin-bottom: 10px; }
+        .offer-card h4 { margin: 0 0 5px; color: var(--primary-color); }
+        .offer-card p { margin: 0 0 10px; font-size: 14px; }
+        .offer-card .points { font-weight: bold; color: var(--secondary-color); }
+        .offer-card button { width: 100%; padding: 10px; background-color: var(--secondary-color); color: white; border: none; border-radius: 8px; cursor: pointer; }
+        .offer-card button:disabled { background-color: #555; cursor: not-allowed; }
+        .stat-item { background-color: var(--background-color); padding: 15px; border-radius: 8px; text-align: center; }
+        .stat-item h3 { margin: 0 0 10px; color: var(--text-secondary-color); font-size: 16px; }
+        .stat-item p { margin: 0; font-size: 24px; font-weight: bold; color: var(--primary-color); }
+        .reward-content { background: linear-gradient(145deg, #007BFF, #28a745); padding: 30px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); position: relative; overflow: hidden; animation: zoomIn 0.5s ease-out; width: 80%; max-width: 350px; }
+        .reward-content h2 { color: white; margin: 10px 0 5px; font-size: 28px; font-weight: 700; }
+        .reward-content p { color: #f0f0f0; margin: 0; font-size: 16px; }
+        .reward-content .points-awarded { font-size: 42px; font-weight: bold; color: #FFD700; margin-top: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .reward-icon { font-size: 50px; color: white; margin-bottom: 15px; animation: bounce 1.2s infinite; }
+        @keyframes zoomIn { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes bounce { 0%, 20%, 50%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-25px); } 60% { transform: translateY(-12px); } }
+        #authModal .tab-content { display: none; }
+        #authModal .tab-content.active { display: block; }
+        #authModal .tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid #444; }
+        #authModal .tab-link { padding: 10px 15px; cursor: pointer; background: transparent; border: none; color: var(--text-secondary-color); font-size: 16px;}
+        #authModal .tab-link.active { color: var(--primary-color); border-bottom: 2px solid var(--primary-color); }
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #333; }
+        .history-status { padding: 4px 8px; border-radius: 5px; font-size: 12px; font-weight: bold; color: white; }
+        .status-approved { background-color: var(--secondary-color); }
+        .status-pending { background-color: #f39c12; }
+        .status-rejected { background-color: var(--error-color); }
+        .progress-bar-container { width: 100%; background-color: var(--background-color); border-radius: 10px; margin: 15px 0; overflow: hidden; }
+        .progress-bar { height: 20px; width: 0%; background: linear-gradient(90deg, #FF6B6B, #FFD700); border-radius: 10px; text-align: center; color: white; line-height: 20px; font-size: 12px; transition: width 0.5s ease-in-out; }
+        .ad-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; }
+        .ad-stat h4 { margin: 0 0 5px; color: var(--text-secondary-color); font-size: 14px; }
+        .ad-stat p { margin: 0; font-size: 20px; font-weight: bold; color: var(--text-color); }
+        .dots-menu { cursor: pointer; font-size: 24px; }
+        #dropdownMenu { display: none; position: absolute; right: 0; top: 30px; background-color: var(--surface-color); border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 101; }
+        #dropdownMenu a { color: var(--text-color); padding: 12px 16px; text-decoration: none; display: block; }
+        #dropdownMenu a:hover { background-color: #333; }
+        .leaderboard-item { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid #333; }
+        .leaderboard-item:last-child { border-bottom: none; }
+        .leaderboard-rank { font-size: 18px; font-weight: bold; color: var(--primary-color); width: 40px; text-align: center; }
+        .leaderboard-name { font-size: 16px; flex-grow: 1; }
+        .leaderboard-points { font-size: 16px; font-weight: 500; color: var(--secondary-color); }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+
+<!-- Auth Modal for Login/Register -->
+
+<div id="authModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="tabs">
+            <button class="tab-link active" onclick="openTab(event, 'loginTab')">Login</button>
+            <button class="tab-link" onclick="openTab(event, 'registerTab')">Register</button>
+        </div>
+        <div id="loginTab" class="tab-content active">
+            <div class="modal-header"><h2>Login to Your Account</h2></div>
+            <div class="form-group"><label for="loginEmail">Email</label><input type="email" id="loginEmail" placeholder="Enter your email"></div>
+            <div class="form-group"><label for="loginPassword">Password</label><input type="password" id="loginPassword" placeholder="Enter your password"></div>
+            <button id="loginBtn" class="modal-button" style="background:var(--secondary-color); color:white;">Login</button>
+        </div>
+        <div id="registerTab" class="tab-content">
+             <div class="modal-header"><h2>Create Your Account</h2></div>
+            <div class="form-group"><label for="name">Full Name</label><input type="text" id="name" placeholder="Enter your full name"></div>
+            <div class="form-group"><label for="tgUsername">Telegram Username</label><input type="text" id="tgUsername" placeholder="@username (optional)"></div>
+            <div class="form-group"><label for="email">Email</label><input type="email" id="email" placeholder="Enter your email"></div>
+            <div class="form-group"><label for="password">Password</label><input type="password" id="password" placeholder="Create a password"></div>
+            <div class="form-group"><label for="refCode">Referral Code (Optional)</label><input type="text" id="refCode" placeholder="Enter referral code"></div>
+            <button id="registerBtn" class="modal-button" style="background:var(--primary-color); color:white;">Create Account</button>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content -->
+
+<div class="container" id="mainContainer">
+    <div class="header">
+        <h1 id="welcomeMessage">Welcome, User!</h1>
+        <i class="fas fa-ellipsis-v dots-menu" onclick="toggleDropdown()"></i>
+        <div id="dropdownMenu">
+            <a href="#" onclick="openModal('leaderboardModal')"><i class="fas fa-trophy"></i> Leaderboard</a>
+            <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+    </div>
+    <div class="balance-card">
+        <h2>Your Balance</h2>
+        <p id="userPoints">0</p>
+        <p id="userBalanceUSD">$0.000</p>
+    </div>
+    <div class="grid-menu">
+        <div class="menu-item" onclick="openModal('watchAdModal')"><i class="fas fa-play-circle" style="color: #FF6B6B;"></i><p>Watch Ad</p></div>
+        <div class="menu-item" id="dailyCheckinBtn" onclick="handleDailyCheckin()"><i class="fas fa-calendar-check" style="color: #6a63f3;"></i><p>Daily Check-in</p></div>
+        <div class="menu-item" onclick="openModal('withdrawModal')"><i class="fas fa-wallet" style="color: #4ECDC4;"></i><p>Withdraw</p></div>
+        <div class="menu-item" onclick="openModal('transferModal')"><i class="fas fa-exchange-alt" style="color: #f9a826;"></i><p>Transfer</p></div>
+        <div class="menu-item" onclick="openModal('offersModal')"><i class="fas fa-star" style="color: #FFD700;"></i><p>Offers</p></div>
+        <div class="menu-item" onclick="openModal('statsModal')"><i class="fas fa-chart-bar" style="color: #5E72E4;"></i><p>Statistics</p></div>
+        <div class="menu-item" onclick="openModal('couponModal')"><i class="fas fa-ticket-alt" style="color: #9b59b6;"></i><p>Redeem Code</p></div>
+    </div>
+    <div class="referral-card">
+        <h3>Your Referral Address</h3>
+        <input type="text" id="userRefCode" readonly>
+        <button id="copyRefBtn">Copy Address</button>
+        <button id="shareLinkBtn" style="margin-top:10px; background-color: var(--secondary-color);">Create Unique Link</button>
+    </div>
+</div>
+
+<!-- All Modals -->
+
+<div id="withdrawModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><h2>Withdrawal Request</h2><span class="close-btn" onclick="closeModal('withdrawModal')">&times;</span></div>
+        <div class="form-group"><label for="withdrawAmount">Points Amount</label><input type="number" id="withdrawAmount" placeholder="How many points to withdraw?"></div>
+        <div class="form-group">
+            <label for="paymentMethod">Payment Method</label>
+            <select id="paymentMethod"></select>
+            <p id="withdrawalLimitInfo" style="font-size: 12px; color: var(--text-secondary-color); text-align: center; margin-top: 5px; height: 15px;"></p>
+        </div>
+        <div class="form-group"><label for="accountNumber">Account Number / Address</label><input type="text" id="accountNumber" placeholder="Enter your account details"></div>
+        <button class="modal-button" style="background: var(--secondary-color); color: white;" onclick="requestWithdrawal()">Submit Request</button>
+        <div id="withdrawalHistory" style="margin-top: 25px;">
+            <h4 style="border-bottom: 1px solid #444; padding-bottom: 8px;">Withdrawal History</h4>
+            <div id="historyList" style="max-height: 150px; overflow-y: auto;"><p>Loading history...</p></div>
+        </div>
+    </div>
+</div>
+
+<div id="couponModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><h2>Redeem Coupon Code</h2><span class="close-btn" onclick="closeModal('couponModal')">&times;</span></div>
+        <div class="form-group"><label for="couponCode">Enter Code</label><input type="text" id="couponCode" placeholder="Enter your coupon code"></div>
+        <button class="modal-button" style="background: var(--primary-color); color: white;" onclick="redeemCoupon()">Redeem Now</button>
+    </div>
+</div>
+
+<div id="transferModal" class="modal"> <div class="modal-content"> <div class="modal-header"><h2>Transfer Points</h2><span class="close-btn" onclick="closeModal('transferModal')">&times;</span></div> <p style="font-size:12px; text-align:center; color: var(--text-secondary-color);">Your Address: <span id="currentUserAddress"></span></p> <div class="form-group"><label for="recipientAddress">Recipient's Address</label><input type="text" id="recipientAddress" placeholder="Enter recipient's address code"></div> <div class="form-group"><label for="transferAmount">Points to Transfer</label><input type="number" id="transferAmount" placeholder="0"></div> <div id="transferInfo"> <p>Fee (0%): 0 Points</p> <p>Total Debit: 0 Points</p> </div> <button class="modal-button" style="background: var(--primary-color); color: white; margin-top: 20px;" onclick="initiateTransfer()">Transfer Points</button> </div> </div>
+<div id="offersModal" class="modal"> <div class="modal-content"> <div class="modal-header"><h2>Current Offers</h2><span class="close-btn" onclick="closeModal('offersModal')">&times;</span></div> <div id="offersList" style="max-height: 400px; overflow-y: auto;"><p>Loading offers...</p></div> </div> </div>
+<div id="statsModal" class="modal"> <div class="modal-content"> <div class="modal-header"><h2>Your Statistics</h2><span class="close-btn" onclick="closeModal('statsModal')">&times;</span></div> <div id="statsContent" style="padding: 10px;"><p>Loading stats...</p></div> </div> </div>
+<div id="rewardPopup" class="modal"> <div class="reward-content"><i class="fas fa-gift reward-icon"></i><h2 id="rewardTitle">Congratulations!</h2><p id="rewardMessage">You have received</p><p class="points-awarded" id="awardedPointsValue"></p></div> </div>
+
+<div id="watchAdModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><h2>Watch Ads & Earn</h2><span class="close-btn" onclick="closeModal('watchAdModal')">&times;</span></div>
+        <div class="ad-stats-grid">
+            <div class="ad-stat"><h4>Ads Watched</h4><p id="adsWatchedCount">0</p></div>
+            <div class="ad-stat"><h4>Daily Limit</h4><p id="adLimitCount">0</p></div>
+            <div class="ad-stat"><h4>Ad Earnings</h4><p id="adEarningsTotal">0</p></div>
+            <div class="ad-stat"><h4>Bonus Ads</h4><p id="bonusAdsCount">0</p></div>
+        </div>
+        <div class="progress-bar-container"><div id="adProgressBar" class="progress-bar"></div></div>
+        <button id="watchAdBtnActual" class="modal-button" style="background: var(--secondary-color); color: white;" onclick="showMonetagAd()">Watch Ad</button>
+    </div>
+</div>
+
+<div id="leaderboardModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header"><h2>Leaderboard</h2><span class="close-btn" onclick="closeModal('leaderboardModal')">&times;</span></div>
+        <div id="leaderboardContent">
+             <div class="tabs">
+                <button class="tab-link active" onclick="loadLeaderboard('totalEarned')">Top Earners</button>
+                <button class="tab-link" onclick="loadLeaderboard('referralCount')">Top Referrers</button>
+            </div>
+            <div id="leaderboardList" style="max-height: 400px; overflow-y: auto;"><p>Loading leaderboard...</p></div>
+        </div>
+    </div>
+</div>
+
+<script src='//libtl.com/sdk.js' data-zone='9776617' data-sdk='show_9776617'></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBQx8Cwg-yJN0dHLSPiNi9wkTcAi5-twYg",
+        authDomain: "buy-sell-ceb1b.firebaseapp.com",
+        databaseURL: "https://buy-sell-ceb1b-default-rtdb.firebaseio.com",
+        projectId: "buy-sell-ceb1b",
+        storageBucket: "buy-sell-ceb1b.appspot.com",
+        messagingSenderId: "584552517627",
+        appId: "1:584552517627:web:5310b5d00a45eaf6fc455e",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const tg = window.Telegram.WebApp;
+
+    let currentUser = null;
+    let userData = null;
+    let appConfig = {};
+
+    window.onload = () => {
+        tg.ready();
+        const initData = tg.initDataUnsafe || {};
+        const loggedInUserId = localStorage.getItem('loggedInUserId');
+
+        if (initData.user && initData.user.id) {
+            currentUser = initData.user;
+            checkUserRegistration(currentUser.id);
+        } else if (loggedInUserId) {
+            currentUser = { id: loggedInUserId }; 
+            checkUserRegistration(loggedInUserId);
+        } else {
+            document.getElementById('authModal').style.display = 'flex';
+        }
+        
+        fetchConfig();
+        document.getElementById('transferAmount').addEventListener('input', calculateTransferFee);
+        document.getElementById('registerBtn').addEventListener('click', handleRegistration);
+        document.getElementById('loginBtn').addEventListener('click', handleEmailLogin);
+        document.getElementById('shareLinkBtn').addEventListener('click', handleShareLink);
+        document.getElementById('paymentMethod').addEventListener('change', updateWithdrawalLimitInfo);
+    };
+
+    function checkUserRegistration(userId) {
+        db.ref(`users/${userId}`).on('value', snapshot => {
+            if (snapshot.exists()) {
+                userData = { key: snapshot.key, ...snapshot.val() };
+                const today = new Date().toISOString().slice(0, 10);
+                let updates = {};
+                
+                // Daily reset for ads
+                if (userData.lastAdWatchDate !== today) {
+                    updates[`users/${userId}/adsWatchedToday`] = 0;
+                    updates[`users/${userId}/bonusAds`] = 0; // Reset bonus ads daily
+                    userData.adsWatchedToday = 0;
+                    userData.bonusAds = 0;
+                }
+
+                // Daily reset for check-in
+                if(userData.lastCheckinDate !== today) {
+                    const checkinBtn = document.getElementById('dailyCheckinBtn');
+                    checkinBtn.classList.remove('disabled');
+                    checkinBtn.querySelector('p').innerText = 'Daily Check-in';
+                } else {
+                    const checkinBtn = document.getElementById('dailyCheckinBtn');
+                    checkinBtn.classList.add('disabled');
+                    checkinBtn.querySelector('p').innerText = 'Checked-in';
+                }
+
+                if(Object.keys(updates).length > 0) {
+                    db.ref().update(updates);
+                }
+
+                showMainApp(userData);
+            } else {
+                localStorage.removeItem('loggedInUserId'); 
+                document.getElementById('authModal').style.display = 'flex';
+                openTab(null, 'registerTab');
+            }
+        });
+    }
+
+    function fetchConfig() {
+        db.ref('config').on('value', snapshot => { 
+            if(snapshot.exists()) {
+                appConfig = snapshot.val();
+                const paymentMethodSelect = document.getElementById('paymentMethod');
+                paymentMethodSelect.innerHTML = '';
+                if (appConfig.paymentMethods && Array.isArray(appConfig.paymentMethods)) {
+                    appConfig.paymentMethods.forEach(method => {
+                        const option = document.createElement('option');
+                        option.value = method.name;
+                        option.innerText = method.name;
+                        paymentMethodSelect.appendChild(option);
+                    });
+                }
+                updateWithdrawalLimitInfo();
+            }
+        });
+    }
+    
+    async function handleRegistration() {
+        const name = document.getElementById('name').value.trim();
+        const tgUsername = document.getElementById('tgUsername').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const refCode = document.getElementById('refCode').value.trim();
+
+        if (!name || !email || !password) return alert('Please fill in Name, Email and Password fields.');
+        if (password.length < 6) return alert('Password must be at least 6 characters long.');
+        
+        let userId;
+        if (currentUser && currentUser.id) {
+            userId = currentUser.id;
+        } else {
+            userId = `web_${new Date().getTime()}`;
+            currentUser = { id: userId, username: tgUsername || 'web_user' };
+        }
+
+        let bonusPoints = 0;
+        if (refCode) {
+            const snapshot = await db.ref(`customReferrals/${refCode}`).once('value');
+            if (snapshot.exists()) {
+                const customRefData = snapshot.val();
+                bonusPoints = customRefData.points || 0;
+                alert(`Welcome! You've used a special referral code and will receive ${bonusPoints} points.`);
+            }
+        }
+        
+        let assignedRefCode = `REF${userId.toString().slice(-4)}${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+        const assignedCodeSnap = await db.ref(`assignedCustomCodes/${userId}`).once('value');
+        if (assignedCodeSnap.exists()){ assignedRefCode = assignedCodeSnap.val(); }
+
+        const newUser = {
+            id: userId, tgUsername: tgUsername || currentUser.username || 'N/A', name, email, password,
+            points: bonusPoints, totalEarned: bonusPoints, referralEarnings: 0, adEarnings: 0,
+            referralCode: assignedRefCode,
+            referredBy: refCode || null, status: 'active', createdAt: new Date().toISOString(),
+            completedOffers: {}, adsWatchedToday: 0, bonusAds: 0,
+            lastAdWatchDate: new Date().toISOString().slice(0, 10),
+            redeemedCoupons: {},
+            lastCheckinDate: null
+        };
+
+        db.ref(`users/${userId}`).set(newUser).then(() => { 
+            userData = newUser;
+            localStorage.setItem('loggedInUserId', userId);
+            document.getElementById('authModal').style.display = 'none';
+            showMainApp(newUser);
+            if (bonusPoints > 0) showRewardPopup({points: bonusPoints}, "Welcome Bonus!");
+        }).catch(e => alert("Registration failed: " + e.message));
+    }
+
+    function handleEmailLogin() {
+        const email = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        if (!email || !password) return alert("Please enter email and password.");
+
+        db.ref('users').orderByChild('email').equalTo(email).once('value', snapshot => {
+            if (snapshot.exists()) {
+                let userFound = false;
+                snapshot.forEach(childSnapshot => {
+                    const user = { key: childSnapshot.key, ...childSnapshot.val() };
+                    if (user.password === password) {
+                        userFound = true;
+                        localStorage.setItem('loggedInUserId', user.key); 
+                        currentUser = { id: user.key, username: user.tgUsername };
+                        userData = user;
+                        document.getElementById('authModal').style.display = 'none';
+                        showMainApp(userData);
+                    }
+                });
+                if (!userFound) alert("Incorrect password.");
+            } else { alert("No user found with this email."); }
+        });
+    }
+    
+    function animateValue(e,t,n,o){let a=null;const l=i=>{a||(a=i);const d=Math.min((i-a)/o,1);e.innerHTML=Math.floor(d*(n-t)+t),d<1&&window.requestAnimationFrame(l)};window.requestAnimationFrame(l)}
+
+    function showMainApp(data) {
+        if (data.status === 'banned') { document.body.innerHTML = '<h1 style="text-align: center; margin-top: 50px;">Your account has been banned.</h1>'; return; }
+        document.getElementById('mainContainer').style.display = 'block';
+        document.getElementById('welcomeMessage').innerText = `Welcome, ${data.name}!`;
+        document.getElementById('userRefCode').value = data.referralCode;
+        document.getElementById('currentUserAddress').innerText = data.referralCode;
+        db.ref(`users/${currentUser.id}/points`).on('value', s => { 
+            const newPoints = s.val() || 0;
+            const pointsElement = document.getElementById('userPoints');
+            const oldPoints = parseInt(pointsElement.innerText) || 0;
+            if (oldPoints !== newPoints) animateValue(pointsElement, oldPoints, newPoints, 1500); 
+            else pointsElement.innerText = newPoints;
+            const usdValue = (newPoints * (appConfig.pointToUsdRate || 0.001)).toFixed(3);
+            document.getElementById('userBalanceUSD').innerText = `$${usdValue}`;
+            if(userData) userData.points = newPoints;
+        });
+    }
+
+    function openModal(modalId) { 
+        if (appConfig.pointTransferEnabled === false && modalId === 'transferModal') { return alert('Point transfer is currently disabled by the administrator.'); } 
+        if (modalId === 'offersModal') loadOffers(); 
+        if (modalId === 'statsModal') loadStatistics();
+        if (modalId === 'withdrawModal') loadWithdrawalHistory();
+        if (modalId === 'watchAdModal') updateWatchAdModal();
+        if (modalId === 'leaderboardModal') loadLeaderboard('totalEarned');
+        document.getElementById(modalId).style.display = 'flex'; 
+    }
+    
+    function closeModal(modalId) { document.getElementById(modalId).style.display = 'none'; }
+    function calculateTransferFee() { const amount = parseInt(document.getElementById('transferAmount').value) || 0; const feePercent = appConfig.transferFeePercent || 0; const fee = Math.ceil(amount * (feePercent / 100)); const totalDebit = amount + fee; document.getElementById('transferInfo').innerHTML = `<p>Fee (${feePercent}%): ${fee} Points</p><p>Total Debit: ${totalDebit} Points</p>`; }
+    function initiateTransfer() { const recipientAddress = document.getElementById('recipientAddress').value.trim(); const amount = parseInt(document.getElementById('transferAmount').value); const minTransfer = appConfig.minTransferPoints || 100; const feePercent = appConfig.transferFeePercent || 0; const fee = Math.ceil(amount * (feePercent / 100)); const totalDebit = amount + fee; if (!recipientAddress || !amount) return alert('Please fill in all fields.'); if (isNaN(amount) || amount <= 0) return alert('Please enter a valid amount.'); if (amount < minTransfer) return alert(`Minimum transfer amount is ${minTransfer} points.`); if (recipientAddress === userData.referralCode) return alert("You cannot transfer points to yourself."); if (totalDebit > userData.points) return alert(`Insufficient balance. You need ${totalDebit} points to complete this transfer.`); const transferBtn = document.querySelector('#transferModal button'); transferBtn.disabled = true; transferBtn.innerText = 'Processing...'; db.ref('users').orderByChild('referralCode').equalTo(recipientAddress).limitToFirst(1).once('value', snapshot => { if (!snapshot.exists()) { transferBtn.disabled = false; transferBtn.innerText = 'Transfer Points'; return alert('Recipient address not found. Please check the address and try again.'); } const recipientId = Object.keys(snapshot.val())[0]; const recipientData = snapshot.val()[recipientId]; const transferLogKey = db.ref('transfers').push().key; const updates = {}; updates[`users/${currentUser.id}/points`] = userData.points - totalDebit; updates[`users/${recipientId}/points`] = (recipientData.points || 0) + amount; updates[`transfers/${transferLogKey}`] = { fromId: currentUser.id, fromName: userData.name, toId: recipientId, toName: recipientData.name, amount: amount, fee: fee, totalDebit: totalDebit, timestamp: new Date().toISOString() }; db.ref().update(updates).then(() => { alert(`Successfully transferred ${amount} points to ${recipientData.name}.`); closeModal('transferModal'); document.getElementById('recipientAddress').value = ''; document.getElementById('transferAmount').value = ''; }).catch((error) => { console.error("Transfer failed: ", error); alert("An error occurred during the transfer. Please try again."); }).finally(() => { transferBtn.disabled = false; transferBtn.innerText = 'Transfer Points'; }); }); }
+    function loadOffers() { const offersListDiv = document.getElementById('offersList'); offersListDiv.innerHTML = '<p>Loading offers...</p>'; db.ref('offers').orderByChild('isActive').equalTo(true).once('value', snapshot => { if (snapshot.exists()) { offersListDiv.innerHTML = ''; const userCompletedOffers = userData.completedOffers || {}; snapshot.forEach(child => { const offer = { key: child.key, ...child.val() }; const isCompleted = userCompletedOffers[offer.key] === 'approved'; const offerCard = document.createElement('div'); offerCard.className = 'offer-card'; let buttonHTML; if (isCompleted) { buttonHTML = `<button disabled>Completed</button>`; } else if (offer.type === 'joinGroup') { buttonHTML = `<button id="offer-btn-${offer.key}" onclick='startJoinGroupTask(${JSON.stringify(offer)})'>Join & Verify</button>`; } else { buttonHTML = `<button onclick='startOfferTask(${JSON.stringify(offer)})'>Complete Task</button>`; } offerCard.innerHTML = `<h4>${offer.title}</h4><p>${offer.description}</p><p>Reward: <span class="points">${offer.points} Points</span></p>${buttonHTML}`; offersListDiv.appendChild(offerCard); }); } else { offersListDiv.innerHTML = '<p>There are no offers available right now.</p>'; } }); }
+    function startJoinGroupTask(offer) { const button = document.getElementById(`offer-btn-${offer.key}`); button.innerText = "I've Joined, Claim Reward!"; button.style.backgroundColor = '#FFD700'; button.style.color = '#121212'; button.onclick = () => { rewardUserForOffer(offer); button.disabled = true; button.innerText = 'Completed'; button.style.backgroundColor = '#555'; button.style.color = 'white'; }; tg.openLink(offer.link); }
+    function startOfferTask(offer) { const requiredTime = 10000; const startTime = Date.now(); const handleVisibilityChange = () => { if (document.visibilityState === 'visible') { const elapsedTime = Date.now() - startTime; if (elapsedTime >= requiredTime) { rewardUserForOffer(offer); } else { alert(`You came back too early! You must spend at least ${requiredTime / 1000} seconds on the page. Please try again.`); } document.removeEventListener('visibilitychange', handleVisibilityChange); } }; document.addEventListener('visibilitychange', handleVisibilityChange); tg.openLink(offer.link); }
+    function rewardUserForOffer(offer) { const offerRef = db.ref(`users/${currentUser.id}/completedOffers/${offer.key}`); offerRef.transaction(currentStatus => { if (currentStatus === null) { return 'approved'; } return; }).then(result => { if (result.committed) { const userPointsRef = db.ref(`users/${currentUser.id}/points`); userPointsRef.transaction(currentPoints => (currentPoints || 0) + offer.points); const userTotalEarnedRef = db.ref(`users/${currentUser.id}/totalEarned`); userTotalEarnedRef.transaction(currentTotal => (currentTotal || 0) + offer.points); alert(`Congratulations! You have earned ${offer.points} points for completing: ${offer.title}`); if (document.getElementById('offersModal').style.display === 'flex') { loadOffers(); } } else { console.log("Offer already rewarded. No points given."); } }).catch(error => console.error("Offer reward transaction failed: ", error)); }
+    
+    function getDailyAdLimit() {
+        if (!appConfig.adSettings) return 50;
+        const today = new Date();
+        const dayOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][today.getDay()];
+        return appConfig.adSettings.weeklySchedule?.[dayOfWeek] ?? appConfig.adSettings.defaultLimit ?? 50;
+    }
+
+    function updateWatchAdModal() {
+        if (!userData) return;
+        const dailyLimit = getDailyAdLimit();
+        const adsWatched = userData.adsWatchedToday || 0;
+        const bonusAds = userData.bonusAds || 0;
+        const adEarnings = userData.adEarnings || 0;
+        const progress = (adsWatched / dailyLimit) * 100;
+        const adsLeft = dailyLimit - adsWatched;
+        const totalAvailable = adsLeft + bonusAds;
+
+        document.getElementById('adsWatchedCount').innerText = adsWatched;
+        document.getElementById('adLimitCount').innerText = dailyLimit;
+        document.getElementById('adEarningsTotal').innerText = adEarnings;
+        document.getElementById('bonusAdsCount').innerText = bonusAds;
+        
+        const progressBar = document.getElementById('adProgressBar');
+        progressBar.style.width = `${progress}%`;
+        progressBar.innerText = `${Math.round(progress)}%`;
+
+        const watchBtn = document.getElementById('watchAdBtnActual');
+        if (totalAvailable <= 0) {
+            watchBtn.innerText = 'Limit Reached';
+            watchBtn.disabled = true;
+        } else {
+            watchBtn.innerText = `Watch Ad (${totalAvailable} left)`;
+            watchBtn.disabled = false;
+        }
+    }
+    
+    function showMonetagAd() {
+        const dailyLimit = getDailyAdLimit();
+        const bonusAds = userData.bonusAds || 0;
+        const adsWatched = userData.adsWatchedToday || 0;
+        if (bonusAds <= 0 && adsWatched >= dailyLimit) {
+            alert(`You have reached your daily ad limit of ${dailyLimit} ads. Please come back tomorrow.`);
+            return;
+        }
+        if (typeof show_9776617 === 'function') { 
+            show_9776617().then(() => onAdReward()).catch(e => alert('Could not load ad. Please try again later.')); 
+        } else { 
+            alert('Ad service is currently unavailable.'); 
+        }
+    }
+    
+    function showRewardPopup(reward, title = "Congratulations!", contextElement = null) {
+        const popup = document.getElementById('rewardPopup');
+        const pointsValue = document.getElementById('awardedPointsValue');
+        const rewardTitle = document.getElementById('rewardTitle');
+        const rewardMessage = document.getElementById('rewardMessage');
+
+        rewardTitle.innerText = title;
+        if (reward.points) { rewardMessage.innerText = "You have received"; pointsValue.innerText = `${reward.points} Points`; } 
+        else if (reward.extraAds) { rewardMessage.innerText = "You have received"; pointsValue.innerText = `${reward.extraAds} Extra Ads`; }
+        else { rewardMessage.innerText = "Enjoy your reward!"; pointsValue.innerText = ``; }
+        
+        if (contextElement) {
+            popup.classList.add('in-context');
+            contextElement.appendChild(popup);
+        } else {
+            popup.classList.remove('in-context');
+            document.body.appendChild(popup);
+        }
+
+        popup.style.display = 'flex';
+        let hideTimeout;
+        const hidePopupOnClick = () => { 
+            popup.style.display = 'none'; 
+            document.body.appendChild(popup); // Always move back to body for consistency
+            popup.removeEventListener('click', hidePopupOnClick); 
+            clearTimeout(hideTimeout); 
+        };
+        popup.addEventListener('click', hidePopupOnClick);
+        hideTimeout = setTimeout(() => { 
+            popup.style.display = 'none'; 
+            document.body.appendChild(popup); // Also move back on timeout
+            popup.removeEventListener('click', hidePopupOnClick); 
+        }, 4000);
+    }
+    
+    function onAdReward() {
+        const pointsPerAd = appConfig.pointsPerAd || 10;
+        const adModalContent = document.getElementById('watchAdModal').querySelector('.modal-content');
+        showRewardPopup({points: pointsPerAd}, "Ad Watched!", adModalContent);
+
+        const updates = {};
+        if (userData.bonusAds > 0) {
+            updates[`users/${currentUser.id}/bonusAds`] = userData.bonusAds - 1;
+        } else {
+            const today = new Date().toISOString().slice(0, 10);
+            updates[`users/${currentUser.id}/lastAdWatchDate`] = today;
+            updates[`users/${currentUser.id}/adsWatchedToday`] = (userData.adsWatchedToday || 0) + 1;
+        }
+
+        updates[`users/${currentUser.id}/points`] = (userData.points || 0) + pointsPerAd;
+        updates[`users/${currentUser.id}/totalEarned`] = (userData.totalEarned || 0) + pointsPerAd;
+        updates[`users/${currentUser.id}/adEarnings`] = (userData.adEarnings || 0) + pointsPerAd;
+
+        db.ref().update(updates).then(() => {
+            if (document.getElementById('watchAdModal').style.display === 'flex') { updateWatchAdModal(); }
+        });
+        
+        setTimeout(() => {
+            if (userData && userData.referredBy) {
+                const refBonusPercent = appConfig.refBonusPercent || 5;
+                const commission = Math.floor(pointsPerAd * (refBonusPercent / 100));
+                if (commission > 0) {
+                    db.ref('users').orderByChild('referralCode').equalTo(userData.referredBy).limitToFirst(1).once('value', snapshot => {
+                        if (snapshot.exists()) {
+                            const referrerId = Object.keys(snapshot.val())[0];
+                            db.ref(`users/${referrerId}/points`).transaction(current => (current || 0) + commission);
+                            db.ref(`users/${referrerId}/referralEarnings`).transaction(current => (current || 0) + commission);
+                        }
+                    });
+                }
+            }
+        }, 300);
+    }
+    
+    function requestWithdrawal() {
+        const amount = parseInt(document.getElementById('withdrawAmount').value);
+        const methodName = document.getElementById('paymentMethod').value;
+        const accountNumber = document.getElementById('accountNumber').value.trim();
+
+        if (!amount || !methodName || !accountNumber) return alert('Please fill in all fields.');
+        if (isNaN(amount) || amount <= 0) return alert('Please enter a valid amount.');
+
+        const method = appConfig.paymentMethods.find(m => m.name === methodName);
+        if (!method) return alert('Invalid payment method selected.');
+
+        const minWithdrawal = method.min || appConfig.minWithdrawalPoints || 1000;
+        const maxWithdrawal = method.max || Infinity;
+
+        if (amount < minWithdrawal) return alert(`Minimum withdrawal for ${methodName} is ${minWithdrawal} points.`);
+        if (amount > maxWithdrawal) return alert(`Maximum withdrawal for ${methodName} is ${maxWithdrawal} points.`);
+        if (amount > userData.points) return alert('You do not have enough points.');
+
+        const newWithdrawalRequest = { userId: currentUser.id, userName: userData.name, amount, method: methodName, accountNumber, status: 'pending', timestamp: new Date().toISOString() };
+        db.ref('withdrawals').push(newWithdrawalRequest).then(() => {
+            db.ref(`users/${currentUser.id}/points`).transaction(p => (p || 0) - amount);
+            alert('Your withdrawal request has been submitted successfully.');
+            closeModal('withdrawModal');
+            document.getElementById('withdrawAmount').value = '';
+            document.getElementById('accountNumber').value = '';
+        }).catch(error => alert('An error occurred. Please try again.'));
+    }
+
+    async function loadStatistics() { 
+        const statsContent = document.getElementById('statsContent'); 
+        statsContent.innerHTML = '<p>Loading stats...</p>'; 
+        if (!userData || !userData.referralCode) { statsContent.innerHTML = '<p>Could not load statistics. User data not found.</p>'; return; } 
+        const userRefCode = userData.referralCode; 
+        const referralEarnings = userData.referralEarnings || 0; 
+        const snapshot = await db.ref('users').orderByChild('referredBy').equalTo(userRefCode).once('value');
+        let referredUsersCount = snapshot.exists() ? snapshot.numChildren() : 0; 
+        statsContent.innerHTML = ` <div class="stat-item" style="margin-bottom: 15px;"><h3>Total Referrals</h3><p>${referredUsersCount}</p></div> <div class="stat-item"><h3>Referral Earnings</h3><p>${referralEarnings} Points</p></div>`; 
+    }
+
+    document.getElementById('copyRefBtn').addEventListener('click', () => { const refCodeInput = document.getElementById('userRefCode'); refCodeInput.select(); refCodeInput.setSelectionRange(0, 99999); navigator.clipboard.writeText(refCodeInput.value); alert('Referral address copied to clipboard!'); });
+    
+    function logout() {
+        if (confirm("Are you sure you want to logout from the app?")) {
+            localStorage.removeItem('loggedInUserId');
+            try { tg.close(); } 
+            catch (e) { console.error("Logout error (expected in browser):", e); alert("You have been logged out."); window.location.reload(); }
+        }
+    }
+
+    function handleShareLink() {
+        const link = appConfig.uniqueReferralLink;
+        if (link) { tg.openTelegramLink(link); } 
+        else { alert("The admin has not set a unique referral link yet."); }
+    }
+
+    function loadWithdrawalHistory() {
+        const historyList = document.getElementById('historyList');
+        historyList.innerHTML = '<p>Loading history...</p>';
+        db.ref('withdrawals').orderByChild('userId').equalTo(currentUser.id).once('value', snapshot => {
+            if (snapshot.exists()) {
+                historyList.innerHTML = '';
+                let items = [];
+                snapshot.forEach(child => { items.push(child.val()); });
+                items.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+                items.forEach(item => {
+                    const pointToUsdRate = appConfig.pointToUsdRate || 0.001;
+                    const usdValue = (item.amount * pointToUsdRate).toFixed(3);
+                    const statusClass = item.status === 'rejected' ? 'status-rejected' : `status-${item.status}`;
+                    const statusText = item.status.charAt(0).toUpperCase() + item.status.slice(1);
+                    const historyItem = document.createElement('div');
+                    historyItem.className = 'history-item';
+                    historyItem.innerHTML = `<div><p style="margin:0; font-weight:bold;">${item.amount} Points ($${usdValue}) - ${item.method}</p><p style="margin:0; font-size:12px; color: var(--text-secondary-color);">${new Date(item.timestamp).toLocaleString()}</p></div><span class="history-status ${statusClass}">${statusText}</span>`;
+                    historyList.appendChild(historyItem);
+                });
+            } else { historyList.innerHTML = '<p>No withdrawal history found.</p>'; }
+        });
+    }
+
+    async function redeemCoupon() {
+        const code = document.getElementById('couponCode').value.trim().toUpperCase();
+        if (!code) return alert('Please enter a coupon code.');
+        const button = document.querySelector('#couponModal button');
+        button.disabled = true; button.innerText = 'Verifying...';
+        try {
+            const couponSnap = await db.ref(`coupons/${code}`).once('value');
+            if (!couponSnap.exists() || !couponSnap.val().isActive) { throw new Error('This coupon is invalid or has expired.'); }
+            const coupon = couponSnap.val();
+            if ((userData.redeemedCoupons || {})[code]) { throw new Error('You have already used this coupon code.'); }
+            if ((coupon.usersRedeemed || 0) >= coupon.maxUsers) { throw new Error('This coupon has reached its maximum usage limit.'); }
+            let reward = {}; let updates = {};
+            switch (coupon.type) {
+                case 'fixed_points': reward.points = coupon.points; updates[`users/${currentUser.id}/points`] = (userData.points || 0) + reward.points; break;
+                case 'random_points': const min = coupon.minPoints || 1; const max = coupon.maxPoints || 10; reward.points = Math.floor(Math.random() * (max - min + 1)) + min; updates[`users/${currentUser.id}/points`] = (userData.points || 0) + reward.points; break;
+                case 'extra_ads': reward.extraAds = coupon.extraAds; updates[`users/${currentUser.id}/bonusAds`] = (userData.bonusAds || 0) + reward.extraAds; break;
+                default: throw new Error('Unknown coupon type.');
+            }
+            updates[`coupons/${code}/usersRedeemed`] = (coupon.usersRedeemed || 0) + 1;
+            updates[`users/${currentUser.id}/redeemedCoupons/${code}`] = true;
+            await db.ref().update(updates);
+            closeModal('couponModal'); document.getElementById('couponCode').value = '';
+            showRewardPopup(reward, "Coupon Redeemed!");
+        } catch (error) { alert(`Error: ${error.message}`); } 
+        finally { button.disabled = false; button.innerText = 'Redeem Now'; }
+    }
+    
+    function updateWithdrawalLimitInfo() {
+        const infoP = document.getElementById('withdrawalLimitInfo');
+        const selectedMethodName = document.getElementById('paymentMethod').value;
+        if (appConfig.paymentMethods && appConfig.paymentMethods.length > 0) {
+            const method = appConfig.paymentMethods.find(m => m.name === selectedMethodName);
+            if (method) { infoP.innerText = `Limits: Min ${method.min || 'N/A'} - Max ${method.max ? method.max : 'No limit'} Points`; } 
+            else { infoP.innerText = ''; }
+        } else { infoP.innerText = ''; }
+    }
+
+    function openTab(evt, tabName) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.style.display = "none");
+        document.querySelectorAll('.tab-link').forEach(link => link.className = link.className.replace(" active", ""));
+        document.getElementById(tabName).style.display = "block";
+        if(evt) evt.currentTarget.className += " active";
+        else { document.querySelector(`.tab-link[onclick*="${tabName}"]`).className += " active"; }
+    }
+
+    function toggleDropdown() {
+        const menu = document.getElementById('dropdownMenu');
+        menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+    }
+    window.onclick = function(event) { if (!event.target.matches('.dots-menu')) { document.getElementById('dropdownMenu').style.display = 'none'; } }
+
+    async function loadLeaderboard(type) {
+        const listDiv = document.getElementById('leaderboardList');
+        listDiv.innerHTML = '<p>Loading leaderboard...</p>';
+        
+        let query;
+        if (type === 'totalEarned') {
+            query = db.ref('users').orderByChild('totalEarned').limitToLast(10);
+        } else { // referralCount
+            // This is more complex and requires client-side processing
+            query = db.ref('users'); 
+        }
+
+        const snapshot = await query.once('value');
+        if (!snapshot.exists()) { listDiv.innerHTML = '<p>Leaderboard is empty.</p>'; return; }
+        
+        let users = [];
+        snapshot.forEach(child => { users.push({ key: child.key, ...child.val() }); });
+
+        if(type === 'totalEarned') {
+            users.sort((a, b) => (b.totalEarned || 0) - (a.totalEarned || 0));
+        } else {
+            // Client-side counting for referrals
+            const userRefCounts = {};
+            users.forEach(user => {
+                if(user.referredBy) {
+                    if(!userRefCounts[user.referredBy]) userRefCounts[user.referredBy] = 0;
+                    userRefCounts[user.referredBy]++;
+                }
+            });
+            users.forEach(user => {
+                user.referralCount = userRefCounts[user.referralCode] || 0;
+            });
+            users.sort((a, b) => (b.referralCount || 0) - (a.referralCount || 0));
+            users = users.slice(0, 10);
+        }
+
+        listDiv.innerHTML = '';
+        users.forEach((user, index) => {
+            const item = document.createElement('div');
+            item.className = 'leaderboard-item';
+            const value = type === 'totalEarned' ? `${user.totalEarned || 0} Points` : `${user.referralCount || 0} Referrals`;
+            item.innerHTML = `<div class="leaderboard-rank">#${index + 1}</div><div class="leaderboard-name">${user.name}</div><div class="leaderboard-points">${value}</div>`;
+            listDiv.appendChild(item);
+        });
+    }
+
+    async function handleDailyCheckin() {
+        const checkinBtn = document.getElementById('dailyCheckinBtn');
+        if (checkinBtn.classList.contains('disabled')) return;
+
+        const today = new Date().toISOString().slice(0, 10);
+        if (userData.lastCheckinDate === today) {
+            alert("You have already claimed your daily check-in reward for today.");
+            return;
+        }
+
+        let points = 0;
+        const rand = Math.random() * 100;
+
+        if (rand < 80) { // 80% chance for 10-20 points
+            points = Math.floor(Math.random() * 11) + 10;
+        } else if (rand < 98) { // 18% chance for 0 points (100 - 80 - 2)
+            points = 0;
+        } else { // 2% chance for 40-100 points
+            points = Math.floor(Math.random() * 61) + 40;
+        }
+
+        const updates = {};
+        updates[`users/${currentUser.id}/lastCheckinDate`] = today;
+        if (points > 0) {
+            updates[`users/${currentUser.id}/points`] = (userData.points || 0) + points;
+            updates[`users/${currentUser.id}/totalEarned`] = (userData.totalEarned || 0) + points;
+        }
+        
+        await db.ref().update(updates);
+        
+        checkinBtn.classList.add('disabled');
+        checkinBtn.querySelector('p').innerText = 'Checked-in';
+
+        if (points > 0) {
+            showRewardPopup({points: points}, "Daily Check-in");
+        } else {
+            alert("Better luck next time! You received 0 points today.");
+        }
+    }
+</script>
+
+</body>
+</html>
